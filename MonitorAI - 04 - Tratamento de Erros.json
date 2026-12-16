@@ -1,0 +1,113 @@
+{
+  "name": "MonitorAI - 04 - Tratamento de Erros",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -96,
+        48
+      ],
+      "id": "62ae4bfa-bc18-4d20-97a1-737b24498ff8"
+    },
+    {
+      "parameters": {
+        "jsCode": "const event = $input.first().json; const ex = event.execution || {}; const tr = event.trigger || {}; const err = ex.error || tr.error || {}; return [{json:{execution_id: ex.id != null ? String(ex.id) : null, workflow_name: event.workflow?.name || 'Desconhecido', data_execucao: new Date().toISOString(), status:'erro', mensagem_erro: String(err.message || err.cause?.message || 'Erro sem detalhes').replace(/(Bearer\\s+)[^\\s]+/gi,'$1[REDACTED]').slice(0,2000), node_erro: ex.lastNodeExecuted || err.node?.name || tr.error?.node?.name || 'Desconhecido'}}];"
+      },
+      "name": "Preparar registro",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        144,
+        48
+      ],
+      "id": "849e3f1c-e85f-478d-a420-aa6e60e612e1"
+    },
+    {
+      "parameters": {
+        "tableId": "execution_logs",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "execution_id",
+              "fieldValue": "={{ $json.execution_id }}"
+            },
+            {
+              "fieldId": "workflow_name",
+              "fieldValue": "={{ $json.workflow_name }}"
+            },
+            {
+              "fieldId": "data_execucao",
+              "fieldValue": "={{ $json.data_execucao }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "={{ $json.status }}"
+            },
+            {
+              "fieldId": "mensagem_erro",
+              "fieldValue": "={{ $json.mensagem_erro }}"
+            },
+            {
+              "fieldId": "node_erro",
+              "fieldValue": "={{ $json.node_erro }}"
+            }
+          ]
+        }
+      },
+      "name": "Registrar falha no Supabase",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        384,
+        48
+      ],
+      "id": "0883f2dd-be46-4fd0-8d2d-b7d5c185af13",
+      "credentials": {
+        "supabaseApi": {
+          "id": "gbXTPAdMuIGfXfmn",
+          "name": "Supabase account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Preparar registro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar registro": {
+      "main": [
+        [
+          {
+            "node": "Registrar falha no Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "2dedf406-42f6-4519-9f7d-29a20dd70346",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "77ecc2b2ea5aa81769de744dde9f91127026cb1573cc0ed6eba9f36202f2d9c4"
+  },
+  "id": "tPkIuMZCpVp9yyc7EgZe_",
+  "tags": []
+}

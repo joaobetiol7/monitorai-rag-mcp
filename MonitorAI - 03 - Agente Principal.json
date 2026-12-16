@@ -1,0 +1,346 @@
+{
+  "name": "MonitorAI - 03 - Agente Principal",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "responseMode": "lastNode"
+        }
+      },
+      "name": "Chat Trigger",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -80,
+        16
+      ],
+      "id": "37bb642d-3d79-474c-abda-03a3859d4e90",
+      "webhookId": "f86ae457-81fb-403e-9a22-ff5aaabb590e"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{...$input.first().json, inicio:Date.now()}}];"
+      },
+      "name": "Inicio",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        160,
+        16
+      ],
+      "id": "bc55a243-0a8d-477d-b681-2593cea31ffd"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "Você é MonitorAI. Consulte obrigatoriamente a ferramenta RAG e a ferramenta MCP de incidentes para cada diagnóstico. Identifique fontes reais, diferencie histórico simulado de fatos, não invente. Não execute alterações. Se informações insuficientes, solicite detalhes. Retorne exclusivamente JSON válido sem markdown com campos incidente, gravidade (baixa, media, alta, critica), diagnostico, recomendacao, fontes_consultadas (array), informacoes_suficientes (boolean), requer_validacao_humana (boolean). Para alta ou critica, ou ações relevantes, marque revisão humana e não autorize execução."
+        }
+      },
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        400,
+        16
+      ],
+      "id": "8ea0f46d-d32e-41b4-933e-43dddd9f8662"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list"
+        },
+        "options": {}
+      },
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        288
+      ],
+      "id": "f7b63a07-0550-4033-8016-5ebde9b98e0a",
+      "credentials": {
+        "openAiApi": {
+          "id": "WMDXiQmol5DGTYkg",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Consulta o manual técnico de erros KB-001 a KB-010. Use para fundamentar diagnósticos.",
+        "tableName": {
+          "__rl": true,
+          "value": "documents",
+          "mode": "list",
+          "cachedResultName": "documents"
+        },
+        "options": {
+          "queryName": "match_documents"
+        }
+      },
+      "name": "Base RAG",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.3,
+      "position": [
+        432,
+        288
+      ],
+      "id": "b54d7c3d-f6f0-4f0c-b804-80a66d74ae21",
+      "credentials": {
+        "supabaseApi": {
+          "id": "gbXTPAdMuIGfXfmn",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "dimensions": 1536,
+          "batchSize": 512
+        }
+      },
+      "name": "Embeddings OpenAI",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        432,
+        480
+      ],
+      "id": "6df24aea-9a3e-47d5-9845-e0d9e725c281",
+      "credentials": {
+        "openAiApi": {
+          "id": "WMDXiQmol5DGTYkg",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sseEndpoint": "https://evomindsp-n8n.cloudfy.live/mcp/monitorai-tools",
+        "authentication": "bearerAuth",
+        "options": {}
+      },
+      "name": "MCP Client",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1,
+      "position": [
+        688,
+        288
+      ],
+      "id": "7cd2de31-78a0-4833-831e-04bb87ac3799",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "MuPBHszbbvjOYsAD",
+          "name": "MonitorAI - MCP Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw=$input.first().json.output; let r; try {r=typeof raw==='string'?JSON.parse(raw.replace(/^```(?:json)?\\s*|\\s*```$/g,'')):raw;} catch(e){throw new Error('Resposta do agente não é JSON válido');} if(!r || !['baixa','media','alta','critica'].includes(r.gravidade) || typeof r.diagnostico!=='string' || typeof r.recomendacao!=='string') throw new Error('Resposta do agente incompleta'); const review=r.requer_validacao_humana===true || ['alta','critica'].includes(r.gravidade); const inicio=$('Inicio').first().json; const output=['Incidente: '+(r.incidente||''),'Gravidade: '+r.gravidade,'Diagnóstico: '+r.diagnostico,'Recomendação: '+r.recomendacao,'Fontes: '+(Array.isArray(r.fontes_consultadas)?r.fontes_consultadas.join('; '):'Não informadas'),review?'PENDENTE DE REVISÃO HUMANA — nenhuma ação autorizada.':'Sem revisão obrigatória.'].join('\\n\\n'); return [{json:{execution_id:String($execution.id),workflow_name:'MonitorAI - 03 - Agente Principal',mensagem_usuario:inicio.chatInput,resposta_agente:output,gravidade:r.gravidade,status:'sucesso',tempo_resposta_ms:Date.now()-inicio.inicio,validacao_humana:review,status_validacao:review?'pendente':'nao_requerida'}}];"
+      },
+      "name": "Classificar e medir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        752,
+        16
+      ],
+      "id": "68cad47a-b46a-4d98-8eeb-b02fd9106518"
+    },
+    {
+      "parameters": {
+        "tableId": "execution_logs",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "execution_id",
+              "fieldValue": "={{ $json.execution_id }}"
+            },
+            {
+              "fieldId": "workflow_name",
+              "fieldValue": "={{ $json.workflow_name }}"
+            },
+            {
+              "fieldId": "mensagem_usuario",
+              "fieldValue": "={{ $json.mensagem_usuario }}"
+            },
+            {
+              "fieldId": "resposta_agente",
+              "fieldValue": "={{ $json.resposta_agente }}"
+            },
+            {
+              "fieldId": "gravidade",
+              "fieldValue": "={{ $json.gravidade }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "={{ $json.status }}"
+            },
+            {
+              "fieldId": "tempo_resposta_ms",
+              "fieldValue": "={{ $json.tempo_resposta_ms }}"
+            },
+            {
+              "fieldId": "validacao_humana",
+              "fieldValue": "={{ $json.validacao_humana }}"
+            },
+            {
+              "fieldId": "status_validacao",
+              "fieldValue": "={{ $json.status_validacao }}"
+            }
+          ]
+        }
+      },
+      "name": "Registrar no Supabase",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        992,
+        16
+      ],
+      "id": "84b2ab1b-5e80-4fba-b06a-1c39177cb478",
+      "credentials": {
+        "supabaseApi": {
+          "id": "gbXTPAdMuIGfXfmn",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{output:$('Classificar e medir').first().json.resposta_agente}}];"
+      },
+      "name": "Resposta final",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1232,
+        16
+      ],
+      "id": "137e3877-a7ed-463b-b280-bf3769d52f44"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Chat Trigger": {
+      "main": [
+        [
+          {
+            "node": "Inicio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inicio": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Classificar e medir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classificar e medir": {
+      "main": [
+        [
+          {
+            "node": "Registrar no Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar no Supabase": {
+      "main": [
+        [
+          {
+            "node": "Resposta final",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Base RAG": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Base RAG",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP Client": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "2d9d9097-8a19-45d6-a68e-6aec0d3f6dd2",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "77ecc2b2ea5aa81769de744dde9f91127026cb1573cc0ed6eba9f36202f2d9c4"
+  },
+  "id": "ld6OvxKFpNUKbe8Y_Gxqb",
+  "tags": []
+}

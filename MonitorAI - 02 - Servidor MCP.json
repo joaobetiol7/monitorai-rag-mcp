@@ -1,0 +1,113 @@
+{
+  "name": "MonitorAI - 02 - Servidor MCP",
+  "nodes": [
+    {
+      "parameters": {
+        "authentication": "bearerAuth",
+        "path": "monitorai-tools"
+      },
+      "id": "33e4538f-e4d4-4cf1-97b9-1922a34b81ab",
+      "name": "MCP Server Trigger",
+      "type": "@n8n/n8n-nodes-langchain.mcpTrigger",
+      "typeVersion": 2,
+      "position": [
+        -112,
+        -32
+      ],
+      "webhookId": "f4964644-67a5-4a49-8dfc-e05b97c27937",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "MuPBHszbbvjOYsAD",
+          "name": "MonitorAI - MCP Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Consulta os registros simulados de incidentes técnicos anteriores, causas e soluções.",
+        "operation": "getAll",
+        "tableId": "incidents",
+        "limit": 20,
+        "filterType": "none"
+      },
+      "id": "e293eb77-2b39-482b-a535-2f8a55f772be",
+      "name": "consultar_incidentes",
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        -256,
+        208
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "gbXTPAdMuIGfXfmn",
+          "name": "Supabase account"
+        }
+      },
+      "notes": "Consulta os registros simulados de incidentes técnicos anteriores, causas e soluções."
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Consulta registros de execução do MonitorAI, incluindo status, gravidade e tempo de resposta. Uma tabela vazia significa que ainda não há registros.",
+        "operation": "getAll",
+        "tableId": "execution_logs",
+        "limit": 20,
+        "filterType": "none"
+      },
+      "id": "c02c7221-9584-44f6-9741-dc4342159775",
+      "name": "consultar_execucoes",
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        32,
+        208
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "gbXTPAdMuIGfXfmn",
+          "name": "Supabase account"
+        }
+      },
+      "notes": "Consulta registros de execução do MonitorAI, incluindo status, gravidade e tempo de resposta. Uma tabela vazia significa que ainda não há registros."
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "consultar_incidentes": {
+      "ai_tool": [
+        [
+          {
+            "node": "MCP Server Trigger",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "consultar_execucoes": {
+      "ai_tool": [
+        [
+          {
+            "node": "MCP Server Trigger",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "3635d594-a54a-42ca-8655-8106cbb557e2",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "77ecc2b2ea5aa81769de744dde9f91127026cb1573cc0ed6eba9f36202f2d9c4"
+  },
+  "id": "vY3EY5KbluDrCEBh3EL4v",
+  "tags": []
+}
